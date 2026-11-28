@@ -2,7 +2,7 @@
 
 A full-stack URL shortening platform that transforms long, complicated URLs into short, shareable links while providing link management, user authentication, and click analytics.
 
-Built with **React, Node.js, Express, MongoDB, and Redis**, this application combines a responsive user interface with a backend designed for efficient URL processing, redirection, and analytics.
+Built with **React, Node.js, Express, PostgreSQL, and Redis**, this application combines a responsive user interface with a backend designed for efficient URL processing, redirection, and analytics.
 
 ---
 
@@ -12,7 +12,7 @@ Sharing long URLs can be inconvenient, difficult to manage, and visually unappea
 
 This project provides a centralized platform where users can generate short links, manage their URLs, track engagement, and access link analytics through a dashboard.
 
-Beyond basic URL shortening, it includes authentication, custom aliases for premium users, and Redis-backed rate limiting.
+Beyond basic URL shortening, it includes authentication, custom aliases for premium users, and Redis-backed rate limiting and logout-token revocation.
 
 ## 🚀 Key Features
 
@@ -62,16 +62,17 @@ Allow premium users to personalize their short URL identifiers.
 ### Backend
 - **Node.js** — JavaScript runtime.
 - **Express 5** — Backend framework and REST API.
-- **Mongoose** — MongoDB object modeling.
+- **PostgreSQL** — Persistent relational data store.
+- **node-postgres (`pg`)** — Pooled PostgreSQL connections and parameterized SQL.
 - **JWT** — Authentication.
 - **bcrypt** — Password hashing.
-- **Redis** — Caching and rate-limiting support.
+- **Redis** — Rate limiting and logout-token revocation.
 - **dotenv** — Environment configuration.
 - **CORS** — Cross-origin request configuration.
 
 ### Database & Infrastructure
-- MongoDB — Persistent application data.
-- Redis — Fast data access and rate-limiting support.
+- PostgreSQL — Users, shortened URLs, and daily analytics.
+- Redis — Rate limiting and logout-token revocation.
 
 ---
 
@@ -102,9 +103,10 @@ The application follows a frontend–backend architecture.
              │              │              │
              ▼              ▼              ▼
        ┌──────────┐   ┌──────────┐   ┌────────────┐
-       │ MongoDB  │   │  Redis   │   │ JWT Auth   │
-       │ Database │   │  Cache   │   │ Middleware │
-       └──────────┘   └──────────┘   └────────────┘
+       │PostgreSQL│   │  Redis   │   │ JWT Auth   │
+       │ Database │   │ Limits & │   │ Middleware │
+       └──────────┘   │ Revocation│  └────────────┘
+                      └──────────┘
 ```
 
 ### URL Redirection Flow
@@ -112,7 +114,7 @@ The application follows a frontend–backend architecture.
 1. A user submits a long URL through the frontend.
 2. The frontend sends a request to the backend API.
 3. The backend processes the request and generates a short code.
-4. The URL information is stored in MongoDB.
+4. The URL information is stored in PostgreSQL through the backend repository layer.
 5. A visitor opens the generated short URL.
 6. The backend identifies the short code and redirects the visitor to the original destination.
 
@@ -124,11 +126,13 @@ The application follows a frontend–backend architecture.
 URL_Shortner/
 │
 ├── backend/
-│   ├── config/             # Database and Redis configuration
+│   ├── config/             # PostgreSQL and Redis configuration
 │   ├── controllers/        # Request handling and business logic
 │   ├── middleware/         # Authentication and request middleware
-│   ├── models/             # MongoDB data models
+│   ├── migrations/         # Versioned PostgreSQL schema migrations
+│   ├── repositories/       # Parameterized SQL data-access layer
 │   ├── routes/             # API route definitions
+│   ├── scripts/            # PostgreSQL schema migration runner
 │   ├── .env.example        # Backend environment template
 │   ├── package.json
 │   └── server.js           # Backend entry point
@@ -161,7 +165,7 @@ Follow these instructions to run the project locally.
 Install the following:
 
 - Node.js and npm
-- MongoDB connection
+- PostgreSQL database
 - Redis instance
 - Git
 
@@ -187,15 +191,22 @@ PORT=5000
 NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
 
-MONGO_URL=your_mongodb_connection_string
+DATABASE_URL=postgresql://postgres:password@localhost:5432/url_shortener
+PG_POOL_MAX=10
 
 JWT_SECRET=your_long_random_secret
 JWT_EXPIRES_IN=7d
 
 REDIS_USERNAME=default
-REDISPASSWORD=your_redis_password
+REDIS_PASSWORD=your_redis_password
 REDIS_HOST=your_redis_host
 REDIS_PORT=6379
+```
+
+Create the PostgreSQL tables:
+
+```bash
+npm run db:migrate
 ```
 
 Start the backend:
@@ -298,7 +309,7 @@ The application is designed to support separate frontend and backend deployments
 For deployment:
 
 1. Deploy the backend to a Node.js-compatible hosting platform.
-2. Configure MongoDB and Redis connectivity.
+2. Configure PostgreSQL and Redis connectivity.
 3. Add the required backend environment variables.
 4. Set `FRONTEND_URL` to the deployed frontend origin.
 5. Deploy the frontend to a static hosting platform.
@@ -333,5 +344,5 @@ B.Tech — Computer Science and Engineering
 ---
 
 <p align="center">
-  Built with ❤️ using React, Node.js, Express, MongoDB, and Redis.
+  Built with ❤️ using React, Node.js, Express, PostgreSQL, and Redis.
 </p>

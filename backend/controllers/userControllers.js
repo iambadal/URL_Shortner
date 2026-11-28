@@ -1,23 +1,36 @@
-import userModel from '../models/userSchema.js'
-import urlModel from '../models/urlSchema.js'
 import bcrypt from 'bcrypt';
-import cookieParser from "cookie-parser";
 import jwt from 'jsonwebtoken';
 import redisClient from "../config/redis.js";
+import {
+    createUser,
+    deleteUser,
+    findUserByEmail,
+    updateUser,
+} from "../repositories/userRepository.js";
+import { createId } from "../utils/ids.js";
 
 export const signup = async(req,res)=>{
    try {
 
     
     const {name, email , password} = req.body;
+    if (typeof name !== "string" || !name.trim() ||
+        typeof email !== "string" || !email.trim() ||
+        typeof password !== "string" || !password) {
+        return res.status(400).json({ message: "Name, email, and password are required" });
+    }
 
-    const checkUser = await userModel.findOne({email : email});
+    const normalizedEmail = email.trim().toLowerCase();
+    const checkUser = await findUserByEmail(normalizedEmail);
     if(checkUser){
         return res.status(409).json({message : "User already Exist with this mail"});
     }
     const hashPassword = await bcrypt.hash(password,12);
-    const user = await userModel.create({
-        name : name, email : email , password : hashPassword
+    const user = await createUser({
+        id: createId(),
+        name,
+        email: normalizedEmail,
+        password: hashPassword,
     });
     const reply = {
         name : user.name,
@@ -44,6 +57,10 @@ export const signup = async(req,res)=>{
     })
 
    } catch (err) {
+    if (err.code === "23505" && err.constraint === "users_email_key") {
+        return res.status(409).json({ message: "User already Exist with this mail" });
+    }
+    console.error("Error from signup:", err);
     return res.status(500).json({
         message: "Internal Server Error"
     });
@@ -53,8 +70,10 @@ export const signup = async(req,res)=>{
 export const login = async(req,res)=>{
    try {
       
-    const {email , password} = req.body; 
-    const user = await userModel.findOne({ email });
+    const {email , password} = req.body;
+    const user = typeof email === "string" && typeof password === "string"
+        ? await findUserByEmail(email)
+        : null;
         if(!user){
         return res.status(401).json({message : "Invalid Credential"});
         }
@@ -88,9 +107,9 @@ export const login = async(req,res)=>{
     })
     
    } catch (err) {
- 
+      console.error("Error from login:", err);
       return res.status(500).json({
-            message:err.message})
+            message:"Internal Server Error"})
    }
 
        
@@ -109,7 +128,7 @@ export const logout = async(req,res)=>{
 
         if(remainTime > 0){
             await redisClient.set(
-                `blockList : ${token}`,
+                `blockList:${token}`,
                 "blocked",
             {
                 EX : remainTime
@@ -126,8 +145,9 @@ export const logout = async(req,res)=>{
             message :"Logges Out Successfully",
         })
     } catch (err) {
+        console.error("Error from logout:", err);
         return res.status(500).json({
-            error : err.message
+            message : "Internal Server Error"
         })
     }
 };
@@ -160,8 +180,7 @@ export const deleteAcount = async(req,res)=>{
     try {
         const userId = req.user._id; 
 
-        await urlModel.deleteMany({userId});
-        await userModel.deleteOne({_id : userId});
+        await deleteUser(userId);
 
         res.clearCookie("token", {
       httpOnly: true,
@@ -171,6 +190,7 @@ export const deleteAcount = async(req,res)=>{
     return res.status(200).json("User deleted Successfully");
 
     } catch (err) {
+        console.error("Error from delete account:", err);
         return res.status(500).json({
             message: "Internal Server Error"
         })
@@ -179,13 +199,15 @@ export const deleteAcount = async(req,res)=>{
 
 export const update = async(req,res)=>{
     try {
-        const {name , email } = req.body; 
-        
-        const updateField = {}; 
-        if(name !== undefined) updateField.name = name;
-        if(email !== undefined) updateField.email = email;
+        const {name , email } = req.body;
+        if (name !== undefined && !name.trim()) {
+            return res.status(400).json({ message: "Name cannot be empty" });
+        }
+        if (email !== undefined && !email.trim()) {
+            return res.status(400).json({ message: "Email cannot be empty" });
+        }
 
-        const user = await userModel.findByIdAndUpdate({_id : req.user._id}, updateField, {new : true});
+        const user = await updateUser(req.user._id, { name, email });
 
         if(!user) {
             return res.status(404).json({
@@ -203,6 +225,10 @@ export const update = async(req,res)=>{
             user    : reply
         })
     } catch (error) {
+        if (error.code === "23505" && error.constraint === "users_email_key") {
+            return res.status(409).json({ message: "Email is already in use" });
+        }
+        console.error("Error from profile update:", error);
         return res.status(500).json({
             message : "Internal Server Error",
 

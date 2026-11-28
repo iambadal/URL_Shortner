@@ -1,7 +1,11 @@
-import userModel from '../models/userSchema.js'
-import urlModel from '../models/urlSchema.js'
-import crypto from "crypto";
-import analysisModel from "../models/analysisSchema.js";
+import crypto from "node:crypto";
+import {
+    createUrl,
+    deleteUrlForUser,
+    findUrlByCode,
+    recordUrlClick,
+} from "../repositories/urlRepository.js";
+import { createId } from "../utils/ids.js";
 
 const generateShortCode = function(){
     return crypto.randomBytes(4).toString('hex');
@@ -20,23 +24,22 @@ export const generate = async(req,res)=>{
     try {
 
         const {actualurl ,customurl } = req.body;
-        const actualUrl = actualurl?.trim();
+        const actualUrl = typeof actualurl === "string" ? actualurl.trim() : "";
 
         if (!actualUrl || !isValidHttpUrl(actualUrl)) {
             return res.status(400).json({ message: "Valid http/https URL do" });
         }
-        let shortCode;
         if(req.user.plan === 'premium' && customurl){
-            shortCode = customurl;
              try {
-                const url = await urlModel.create({
-                    userId: req.user._id,
+                 const url = await createUrl({
+                     id: createId(),
+                     userId: req.user._id,
                     actualUrl,
                     shortCode: customurl,
                 });
                 return res.status(201).json({ message: "Url is created", url });
             } catch (err) {
-                if (err.code === 11000) {
+                 if (err.code === "23505" && err.constraint === "urls_short_code_key") {
                     return res.status(409).json({ message: "Ye custom code already le liya gaya hai" });
                 }
                 throw err;
@@ -45,14 +48,15 @@ export const generate = async(req,res)=>{
         }
        for (let attempt = 0; attempt < 5; attempt++) {
             try {
-                const url = await urlModel.create({
+                const url = await createUrl({
+                    id: createId(),
                     userId: req.user._id,
                     actualUrl,
                     shortCode: generateShortCode(),
                 });
                 return res.status(201).json({ message: "Url is created", url });
             } catch (err) {
-                if (err.code === 11000) continue;
+                if (err.code === "23505" && err.constraint === "urls_short_code_key") continue;
                 throw err;
             }
         }
@@ -70,9 +74,7 @@ export const redirectUrl = async (req, res) => {
     const { shortCode } = req.params;
 
     // Find URL
-    const url = await urlModel.findOne({
-      shortCode,
-    });
+    const url = await findUrlByCode(shortCode);
 
     if (!url) {
       return res.status(404).json({
@@ -97,43 +99,10 @@ export const redirectUrl = async (req, res) => {
       });
     }
 
-    const today = new Date();
-
-    today.setUTCHours(0, 0, 0, 0);
-
-    await Promise.all([
-      // Total click
-      urlModel.updateOne(
-        {
-          _id: url._id,
-        },
-        {
-          $inc: {
-            totalClick: 1,
-          },
-        }
-      ),
-
-      // Daily click
-      analysisModel.updateOne(
-        {
-          urlId: url._id,
-          date: today,
-        },
-        {
-          $inc: {
-            clicks: 1,
-          },
-
-          $setOnInsert: {
-            userId: url.userId,
-          },
-        },
-        {
-          upsert: true,
-        }
-      ),
-    ]);
+    await recordUrlClick({
+      urlId: url._id,
+      userId: url.userId,
+    });
 
     return res.redirect(url.actualUrl);
 
@@ -153,20 +122,12 @@ export const redirectUrl = async (req, res) => {
 export const deleteUrl = async(req,res)=>{
     try {
         const { id } = req.params;
-        const deletedUrl = await urlModel.findOneAndDelete({_id : req.params.id,
-            userId : req.user._id
-        });
-        if (!deletedUrl) {
+        const deleted = await deleteUrlForUser(id, req.user._id);
+        if (!deleted) {
             return res.status(404).json({
                message: "URL not found"
             });
         }
-        await userModel.findByIdAndUpdate(
-         req.user._id,
-        {
-           $pull: { urls: deletedUrl._id }
-        }
-    );
         return res.status(200).json({
             message : "Your url is deleted"
         })

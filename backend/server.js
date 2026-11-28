@@ -7,7 +7,7 @@ import urlRouter from './routes/urlRoutes.js';
 import userRouter from './routes/userRoutes.js'
 import redirectRouter from './routes/redirectRoutes.js';
 import analysisRouter from './routes/analysisRoutes.js'
-import connectToMongoDb from './config/mongoDb.js';
+import { connectToPostgres } from './config/postgres.js';
 import redisClient from './config/redis.js';
 dns.setServers(['8.8.8.8','8.8.4.4'])
 
@@ -38,9 +38,7 @@ const Port = process.env.PORT || 5000;
 
 const startServer = async()=>{
     try {
-        await connectToMongoDb();
-        console.log('MongoDB connected');
-        
+        await connectToPostgres();
 
         await redisClient.connect(); 
         console.log('Redis connected');
@@ -48,7 +46,8 @@ const startServer = async()=>{
             console.log(`"Server is listen on port number ${Port}`);
         })
     } catch (error) {
-        console.log("Error", error.message);
+        console.error("Server startup failed:", error);
+        process.exitCode = 1;
     }
 }
 

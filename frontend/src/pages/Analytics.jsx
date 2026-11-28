@@ -25,7 +25,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-import { API_BASE_URL } from "../config/api";
+import { API_BASE_URL, SHORT_URL_BASE } from "../config/api";
 
 export default function Analytics() {
   const navigate = useNavigate();
@@ -472,13 +472,18 @@ export default function Analytics() {
           </div>
 
           {user?.plan !== "premium" && (
-
-            <p className="mt-2 text-xs leading-5 text-slate-400">
-
-              Upgrade to unlock custom aliases.
-
-            </p>
-
+            <>
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Upgrade to unlock custom aliases.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/pricing")}
+                className="mt-2 text-xs font-semibold text-lime-300 transition hover:text-lime-200"
+              >
+                View upgrade options
+              </button>
+            </>
           )}
 
         </div>
@@ -723,7 +728,7 @@ export default function Analytics() {
                       </th>
 
                       <th className="px-6 py-4">
-                        Short Code
+                        Short Link
                       </th>
 
                       <th className="px-6 py-4">
@@ -771,16 +776,18 @@ export default function Analytics() {
 
                         </td>
 
-                        {/* SHORT CODE */}
+                        {/* SHORT LINK */}
 
-                        <td className="px-6 py-5">
-
-                          <span className="font-semibold text-indigo-600">
-
-                            {url.shortCode}
-
-                          </span>
-
+                        <td className="max-w-[280px] px-6 py-5">
+                          <a
+                            href={`${SHORT_URL_BASE}/${url.shortCode}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`${SHORT_URL_BASE}/${url.shortCode}`}
+                            className="block break-all font-semibold text-indigo-600 hover:underline"
+                          >
+                            {`${SHORT_URL_BASE}/${url.shortCode}`}
+                          </a>
                         </td>
 
                         {/* CLICKS */}
@@ -948,21 +955,22 @@ export default function Analytics() {
 
                   <div className="mt-4 flex flex-wrap gap-8">
 
-                    {/* SHORT CODE */}
+                    {/* SHORT LINK */}
 
                     <div>
 
                       <p className="text-xs text-slate-400">
-                        Short Code
+                        Short Link
                       </p>
 
-                      <p className="mt-1 font-semibold text-indigo-600">
-
-                        {
-                          selectedUrl.shortCode
-                        }
-
-                      </p>
+                      <a
+                        href={`${SHORT_URL_BASE}/${selectedUrl.shortCode}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 block max-w-[280px] break-all font-semibold text-indigo-600 hover:underline"
+                      >
+                        {`${SHORT_URL_BASE}/${selectedUrl.shortCode}`}
+                      </a>
 
                     </div>
 

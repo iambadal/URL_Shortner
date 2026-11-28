@@ -12,9 +12,10 @@ export const unauthenticatedRatelimiter = async(req,res,next)=>{
             await redisClient.expire(key, 60);
         }
        else if(limit >5){
-            const remainTime = await redisClient.ttl(key);
+            const remainTime = Math.max(await redisClient.ttl(key), 1);
+            res.set("Retry-After", String(remainTime));
              return res.status(429).json({
-               message : `To many request. Try again after ${remainTime} ` 
+               message : `Too many requests. Try again in ${remainTime} seconds.`
             });
         }
         next();
@@ -28,17 +29,18 @@ export const authenticatedRatelimiter = async(req,res, next)=>{
     try {
         const {_id} = req.user;
 
-        const key = `rate_limiter:userId:${_id}`; 
+        const key = `rate_limiter:userId:${_id}:${req.method}:${req.baseUrl}${req.path}`;
 
         const limit = await redisClient.incr(key); 
 
         if(limit === 1){
             await redisClient.expire(key, 60);
         }
-       else if(limit > 3){
-            const remainTime = await redisClient.ttl(key);
+       else if(limit > 30){
+            const remainTime = Math.max(await redisClient.ttl(key), 1);
+            res.set("Retry-After", String(remainTime));
              return res.status(429).json({
-               message : `To many request. Try again after ${remainTime} ` 
+               message : `Too many requests. Try again in ${remainTime} seconds.`
             });
         }
         next();

@@ -329,9 +329,18 @@ export default function Profile() {
           </div>
 
           {user?.plan !== "premium" && (
-            <p className="mt-2 text-xs leading-5 text-slate-400">
-              Upgrade to unlock custom aliases.
-            </p>
+            <>
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Upgrade to unlock custom aliases.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/pricing")}
+                className="mt-2 text-xs font-semibold text-lime-300 transition hover:text-lime-200"
+              >
+                View upgrade options
+              </button>
+            </>
           )}
 
         </div>

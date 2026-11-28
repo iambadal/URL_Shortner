@@ -444,9 +444,18 @@ export default function Dashboard() {
           </div>
 
           {user?.plan !== "premium" && (
-            <p className="mt-2 text-xs leading-5 text-slate-400">
-              Upgrade to unlock custom aliases.
-            </p>
+            <>
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Upgrade to unlock custom aliases.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/pricing")}
+                className="mt-2 text-xs font-semibold text-lime-300 transition hover:text-lime-200"
+              >
+                View upgrade options
+              </button>
+            </>
           )}
 
         </div>
@@ -955,14 +964,16 @@ export default function Dashboard() {
 
                           {/* SHORT URL */}
 
-                          <td className="px-6 py-4">
-
-                            <span className="text-sm font-semibold text-indigo-600">
-
-                              {url.shortCode}
-
-                            </span>
-
+                          <td className="max-w-[260px] px-6 py-4">
+                            <a
+                              href={`${SHORT_URL_BASE}/${url.shortCode}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`${SHORT_URL_BASE}/${url.shortCode}`}
+                              className="block break-all text-sm font-semibold text-indigo-600 hover:underline"
+                            >
+                              {`${SHORT_URL_BASE}/${url.shortCode}`}
+                            </a>
                           </td>
 
                           {/* CLICKS */}

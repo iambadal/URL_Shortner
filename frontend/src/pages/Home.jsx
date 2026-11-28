@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../config/api";
+import PublicNav from "../components/PublicNav";
 
 import {
   Link2,
@@ -14,9 +16,11 @@ import {
   Mail,
   Lock,
   User,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
-const API_BASE = "/api/short/user";
+const API_BASE = `${API_BASE_URL}/user`;
 
 const features = [
   {
@@ -43,18 +47,27 @@ const features = [
 
 export default function Home() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialAuthModal = location.state?.authModal;
 
   // null | "login" | "signup"
-  const [authModal, setAuthModal] = useState(null);
+  const [authModal, setAuthModal] = useState(
+    initialAuthModal === "login" || initialAuthModal === "signup"
+      ? initialAuthModal
+      : null
+  );
 
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
+    confirmPassword: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // ================================
   // OPEN AUTH MODAL
@@ -67,8 +80,11 @@ export default function Home() {
       name: "",
       email: "",
       password: "",
+      confirmPassword: "",
     });
 
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setAuthModal(type);
   };
 
@@ -86,7 +102,10 @@ export default function Home() {
       name: "",
       email: "",
       password: "",
+      confirmPassword: "",
     });
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   };
 
   // ================================
@@ -95,6 +114,11 @@ export default function Home() {
 
   const handleAuth = async (e) => {
     e.preventDefault();
+
+    if (authModal === "signup" && form.password !== form.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
     try {
       setLoading(true);
@@ -131,7 +155,15 @@ export default function Home() {
         body: JSON.stringify(body),
       });
 
-      const data = await response.json();
+      const responseBody = await response.text();
+      let data;
+      try {
+        data = responseBody ? JSON.parse(responseBody) : {};
+      } catch {
+        throw new Error(
+          `The API returned a non-JSON response (HTTP ${response.status}). Check that the backend is running at ${API_BASE_URL}.`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -146,7 +178,10 @@ export default function Home() {
         name: "",
         email: "",
         password: "",
+        confirmPassword: "",
       });
+      setShowPassword(false);
+      setShowConfirmPassword(false);
 
       navigate("/dashboard");
 
@@ -169,7 +204,10 @@ export default function Home() {
       name: "",
       email: "",
       password: "",
+      confirmPassword: "",
     });
+    setShowPassword(false);
+    setShowConfirmPassword(false);
 
     setAuthModal(
       authModal === "login"
@@ -193,88 +231,7 @@ export default function Home() {
 
         <div className="absolute -right-32 top-20 h-[500px] w-[500px] rounded-full bg-violet-600/20 blur-3xl" />
 
-        {/* ================================================= */}
-        {/* NAVBAR */}
-        {/* ================================================= */}
-
-        <nav className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-8">
-
-          {/* LOGO */}
-
-          <button
-            onClick={() => window.scrollTo({
-              top: 0,
-              behavior: "smooth",
-            })}
-            className="flex items-center gap-3"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
-              <Link2
-                size={30}
-                strokeWidth={3}
-              />
-            </div>
-
-            <span className="text-2xl font-bold tracking-tight">
-              Linkify
-            </span>
-          </button>
-
-          {/* NAV LINKS */}
-
-          <div className="hidden items-center gap-12 text-[15px] text-slate-200 md:flex">
-
-            <a
-              href="#features"
-              className="transition hover:text-white"
-            >
-              Features
-            </a>
-
-            <a
-              href="#how-it-works"
-              className="transition hover:text-white"
-            >
-              How it works
-            </a>
-
-            <a
-              href="#pricing"
-              className="transition hover:text-white"
-            >
-              Pricing
-            </a>
-
-            <a
-              href="#faq"
-              className="transition hover:text-white"
-            >
-              FAQs
-            </a>
-
-          </div>
-
-          {/* AUTH BUTTONS */}
-
-          <div className="flex items-center gap-3">
-
-            <button
-              onClick={() => openModal("login")}
-              className="rounded-xl border border-slate-600 px-5 py-2.5 text-sm font-medium transition hover:bg-white/10"
-            >
-              Login
-            </button>
-
-            <button
-              onClick={() => openModal("signup")}
-              className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-semibold shadow-lg shadow-violet-700/20 transition hover:scale-[1.02]"
-            >
-              Sign Up
-            </button>
-
-          </div>
-
-        </nav>
+        <PublicNav onAuth={openModal} />
 
         {/* ================================================= */}
         {/* HERO CONTENT */}
@@ -759,7 +716,7 @@ export default function Home() {
 
                   <input
                     required
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     value={form.password}
                     onChange={(e) =>
@@ -768,12 +725,67 @@ export default function Home() {
                         password: e.target.value,
                       })
                     }
-                    className="w-full bg-transparent px-3 py-3 text-slate-900 outline-none placeholder:text-slate-400"
+                    className="min-w-0 flex-1 bg-transparent px-3 py-3 text-slate-900 outline-none placeholder:text-slate-400"
                   />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="shrink-0 rounded-md p-1 text-slate-400 transition hover:text-slate-700"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
 
                 </div>
 
               </div>
+
+              {authModal === "signup" && (
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Re-enter password
+                  </label>
+
+                  <div className="flex items-center rounded-xl border border-slate-200 px-4 transition focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                    <Lock
+                      size={18}
+                      className="shrink-0 text-slate-400"
+                    />
+                    <input
+                      required
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Re-enter your password"
+                      value={form.confirmPassword}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          confirmPassword: e.target.value,
+                        })
+                      }
+                      className="min-w-0 flex-1 bg-transparent px-3 py-3 text-slate-900 outline-none placeholder:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword((visible) => !visible)
+                      }
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirmation password"
+                          : "Show confirmation password"
+                      }
+                      className="shrink-0 rounded-md p-1 text-slate-400 transition hover:text-slate-700"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* ================= ERROR ================= */}
 

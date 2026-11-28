@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
-import userModel from '../models/userSchema.js';
 import redisClient from '../config/redis.js';
+import { findUserById } from "../repositories/userRepository.js";
 
 export const authmiddleWare = async (req,res,next)=>{
     try {
@@ -10,7 +10,17 @@ export const authmiddleWare = async (req,res,next)=>{
                 message : "token not fount"
             })
         }
-        const payload = jwt.verify(token, process.env.JWT_SECRET); 
+        let payload;
+        try {
+            payload = jwt.verify(token, process.env.JWT_SECRET);
+        } catch (error) {
+            if (!(error instanceof jwt.JsonWebTokenError)) {
+                throw error;
+            }
+            return res.status(401).json({
+                message : "Can't Authenticate"
+            });
+        }
         
 
         // check token is blac listed or not 
@@ -31,7 +41,7 @@ export const authmiddleWare = async (req,res,next)=>{
                 message : "userid not found"
             })
         }
-        const user = await userModel.findById(userId);
+        const user = await findUserById(userId);
         if(!user) return res.status(404).json({message : "user not found"});
 
         req.user = user;
@@ -40,8 +50,9 @@ export const authmiddleWare = async (req,res,next)=>{
         next();
         
     } catch (error) {
-        res.status(401).json({
-            message : "Can't Authenticate"
+        console.error("Authentication dependency failed:", error);
+        return res.status(500).json({
+            message : "Authentication service unavailable"
         })
     }
 }

@@ -276,9 +276,18 @@ export default function MyLinks() {
           </div>
 
           {user?.plan !== "premium" && (
-            <p className="mt-2 text-xs text-slate-400">
-              Upgrade to unlock custom aliases.
-            </p>
+            <>
+              <p className="mt-2 text-xs text-slate-400">
+                Upgrade to unlock custom aliases.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/pricing")}
+                className="mt-2 text-xs font-semibold text-lime-300 transition hover:text-lime-200"
+              >
+                View upgrade options
+              </button>
+            </>
           )}
 
         </div>
@@ -477,6 +486,8 @@ export default function MyLinks() {
 
                       const active =
                         url.isActive && !expired;
+                      const shortUrl =
+                        `${SHORT_URL_BASE}/${url.shortCode}`;
 
                       return (
                         <tr
@@ -502,11 +513,16 @@ export default function MyLinks() {
 
                           {/* SHORT LINK */}
 
-                          <td className="px-6 py-5">
-
-                            <span className="font-semibold text-indigo-600">
-                              {url.shortCode}
-                            </span>
+                          <td className="max-w-[280px] px-6 py-5">
+                            <a
+                              href={shortUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={shortUrl}
+                              className="block break-all text-sm font-semibold text-indigo-600 hover:underline"
+                            >
+                              {shortUrl}
+                            </a>
 
                           </td>
 
